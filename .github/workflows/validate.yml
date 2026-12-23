@@ -31,3 +31,29 @@ jobs:
           sudo apt-get install -y --no-install-recommends lua5.4
           echo "LUAC=$(command -v luac5.4)" >> "$GITHUB_ENV"
       - run: npm test
+  action:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: Criar projeto de teste
+        run: |
+          mkdir -p fixture/nested
+          printf '%s\n' 'local n=1' 'return n' > fixture/nested/script.luau
+          printf '%s\n' 'return 2' > "fixture/nested/other file.txt"
+          printf '%s\n' 'Texto comum.' > fixture/notes.txt
+          printf '%s\n' '{"extensions":["luau","txt"]}' > "fixture/format config.json"
+      - uses: ./
+        with:
+          mode: write
+          working-directory: fixture
+          config: format config.json
+      - name: Verificar arquivos
+        run: |
+          grep -Fx -- '--!strict' fixture/nested/script.luau
+          grep -Fx -- '--!strict' "fixture/nested/other file.txt"
+          grep -Fx -- 'Texto comum.' fixture/notes.txt
+      - uses: ./
+        with:
+          working-directory: fixture
+          config: format config.json

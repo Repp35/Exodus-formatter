@@ -1,0 +1,40 @@
+name: Exodus Formatter
+description: Formata ou verifica arquivos Lua e Luau no estilo Exodus.
+branding:
+  icon: code
+  color: purple
+inputs:
+  mode:
+    description: check para verificar ou write para gravar.
+    default: check
+  working-directory:
+    description: Pasta do projeto, a partir da raiz do repositório.
+    default: .
+  config:
+    description: Caminho opcional do JSON, relativo à pasta do projeto.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v5
+      with:
+        node-version: "22"
+        package-manager-cache: false
+    - name: Instalar Exodus Formatter
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: npm ci --ignore-scripts --no-audit --no-fund
+    - name: Formatar projeto
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        EXODUS_MODE: ${{ inputs.mode }}
+        EXODUS_CONFIG: ${{ inputs.config }}
+      run: |
+        case "$EXODUS_MODE" in
+          check|write) args=("--$EXODUS_MODE" --allow-empty) ;;
+          *) echo "mode deve ser check ou write" >&2; exit 2 ;;
+        esac
+        if [[ -n "$EXODUS_CONFIG" ]]; then
+          args+=(--config "$EXODUS_CONFIG")
+        fi
+        node "$GITHUB_ACTION_PATH/src/cli.js" "${args[@]}" .

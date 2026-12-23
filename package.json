@@ -1,15 +1,26 @@
 {
   "name": "exodus-formatter",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Formatador compacto para Lua e Luau",
   "license": "MIT",
   "type": "module",
-  "engines": { "node": ">=22" },
-  "bin": { "exodus-formatter": "./src/cli.js" },
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "exodus-formatter": "./src/cli.js"
+  },
   "exports": "./src/formatter.js",
-  "files": ["src"],
-  "scripts": { "test": "node --test" },
-  "repository": { "type": "git", "url": "git+https://github.com/Repp35/Exodus-formatter.git" },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Repp35/Exodus-formatter.git"
+  },
   "dependencies": {
     "@johnnymorganz/stylua": "2.7.0",
     "@tree-sitter-grammars/tree-sitter-lua": "0.4.1",

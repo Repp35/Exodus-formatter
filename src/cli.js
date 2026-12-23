@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-import { chmod, lstat, mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
-import { parseArgs, TextDecoder } from "node:util";
+import { parseArgs } from "node:util";
 import { compileSource } from "./compiler.js";
 import { formatCandidate, formatFile, resolveOptions } from "./formatter.js";
+import { collectFiles, decoder, standardExtension, writeFormatted } from "./project-files.js";
 
 const usage = `Exodus Formatter
 
@@ -19,63 +20,13 @@ const usage = `Exodus Formatter
   --native modo         auto, keep, never, always
   --comments modo       strip, keep
   --compile             Compila a saída antes de escrever ou exibir
+  --allow-empty         Encerra com sucesso se a busca não encontrar código
   --compiler programa   Binário Luau (padrão: LUAU_COMPILE ou luau-compile)
   --lua-compiler prog.  Binário Lua (padrão: LUAC ou luac; LuaJIT usa LUAJIT)
   --help, -h            Mostra esta ajuda
 
 Com um arquivo e sem --write ou --check, a saída vai para stdout.
 `;
-
-const decoder = new TextDecoder("utf-8", { fatal: true });
-const standardExtension = /\.(?:lua|luau)$/iu;
-const excludedDirectories = new Set([".git", "node_modules"]);
-
-async function collect(paths, extensions) {
-  const allowed = new Set(extensions.map((ext) => ext.replace(/^\./u, "").toLowerCase()));
-  const result = new Set();
-  async function visit(file, explicit) {
-    const entry = await lstat(file);
-    if (entry.isDirectory()) {
-      const contents = await readdir(file, { withFileTypes: true });
-      for (const child of contents) {
-        const childPath = path.join(file, child.name);
-        if (child.isDirectory() && !excludedDirectories.has(child.name)) {
-          await visit(childPath, false);
-        } else if (child.isFile() && (allowed.has("*") || allowed.has(path.extname(child.name).slice(1).toLowerCase()))) {
-          result.add(childPath);
-        }
-      }
-    } else if (entry.isFile()) {
-      result.add(file);
-    } else if (explicit) {
-      throw new Error(`Esperava um arquivo regular: ${file}`);
-    }
-  }
-  for (const file of paths) await visit(path.resolve(file), true);
-  if (!result.size) throw new Error("Nenhum arquivo encontrado nas extensões habilitadas");
-  return [...result].sort();
-}
-
-async function writeFormatted(file, original, formatted) {
-  const entry = await lstat(file);
-  if (!entry.isFile() || !(await readFile(file)).equals(original)) {
-    throw new Error(`Arquivo alterado durante a formatação: ${file}`);
-  }
-  const staging = await mkdtemp(path.join(path.dirname(file), ".exodus-"));
-  try {
-    const replacement = path.join(staging, "formatted");
-    await writeFile(replacement, formatted, { flag: "wx", mode: entry.mode });
-    await chmod(replacement, entry.mode & 0o777);
-    const current = await lstat(file);
-    if (!current.isFile() || current.ino !== entry.ino || current.mtimeMs !== entry.mtimeMs ||
-        current.mode !== entry.mode || !(await readFile(file)).equals(original)) {
-      throw new Error(`Arquivo alterado durante a formatação: ${file}`);
-    }
-    await rename(replacement, file);
-  } finally {
-    await rm(staging, { recursive: true, force: true });
-  }
-}
 
 async function readOptions(flags) {
   let config = {};
@@ -112,6 +63,7 @@ async function main(args) {
       native: { type: "string" },
       comments: { type: "string" },
       compile: { type: "boolean" },
+      "allow-empty": { type: "boolean" },
       compiler: { type: "string" },
       "lua-compiler": { type: "string" },
       "stdin-filename": { type: "string" },
@@ -139,7 +91,8 @@ async function main(args) {
     return 0;
   }
   if (flags["stdin-filename"]) throw new Error("--stdin-filename requer -");
-  const files = await collect(paths, options.extensions);
+  const files = await collectFiles(paths, options.extensions);
+  if (!files.length && !flags["allow-empty"]) throw new Error("Nenhum arquivo encontrado nas extensões habilitadas");
   const changes = [];
   let matched = 0;
   let stdout;
@@ -179,7 +132,10 @@ async function main(args) {
       throw new Error(`${label}: ${error.message}`);
     }
   }
-  if (!matched) throw new Error("Nenhum arquivo com código Lua ou Luau encontrado");
+  if (!matched) {
+    if (flags["allow-empty"]) return 0;
+    throw new Error("Nenhum arquivo com código Lua ou Luau encontrado");
+  }
   if (command === "compile") return 0;
   if (!flags.check && !flags.write) {
     if (matched > 1) throw new Error("Use --write ou --check com vários arquivos");
