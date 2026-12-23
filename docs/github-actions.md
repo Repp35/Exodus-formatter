@@ -3,13 +3,13 @@
 Adicione este passo depois do checkout para verificar a formatação do projeto.
 
 ```yaml
-- uses: Repp35/Exodus-formatter@v1.1.0
+- uses: Repp35/Exodus-formatter@v1.2.0
 ```
 
 Para gravar os arquivos formatados no checkout, use `mode: write`.
 
 ```yaml
-- uses: Repp35/Exodus-formatter@v1.1.0
+- uses: Repp35/Exodus-formatter@v1.2.0
   with:
     mode: write
 ```

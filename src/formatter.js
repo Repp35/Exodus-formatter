@@ -29,6 +29,7 @@ const defaults = {
   mergeLocals: true,
   organizeConfig: true,
   configNames: [],
+  optimize: 2,
   native: "auto",
   nativeMinOps: 200_000,
 };
@@ -46,9 +47,10 @@ export function resolveOptions(overrides = {}) {
     comments: ["strip", "keep"],
     sections: ["auto", "keep"],
     native: ["auto", "keep", "never", "always"],
+    optimize: [0, 1, 2, null],
   };
   for (const [name, allowed] of Object.entries(choices)) {
-    if (!allowed.includes(options[name])) throw new TypeError(`${name} deve ser: ${allowed.join(", ")}`);
+    if (!allowed.includes(options[name])) throw new TypeError(`${name} deve ser: ${allowed.map(String).join(", ")}`);
   }
   for (const [name, min, max] of [["columnWidth", 40, 400], ["indentWidth", 1, 16], ["nativeMinOps", 1, Number.MAX_SAFE_INTEGER]]) {
     if (!Number.isSafeInteger(options[name]) || options[name] < min || options[name] > max) {
@@ -135,11 +137,15 @@ async function formatDialect(source, filename, dialect, options, detect) {
       (options.native === "keep" && original.hadNative) ||
       (options.native === "auto" && nativeWork)
     );
+    const directives = original.directives.filter((line) =>
+      !/^--!optimize(?:\s|$)/u.test(line) || (dialect === "luau" && options.optimize === null),
+    );
     const header = [
       ...(shebang ? [shebang.trimEnd()] : []),
       "--!strict",
       ...(native ? ["--!native"] : []),
-      ...original.directives,
+      ...(dialect === "luau" && options.optimize !== null ? [`--!optimize ${options.optimize}`] : []),
+      ...directives,
       `-- [[ ${fileTitle(filename)} ]]`,
     ];
     return `${header.join("\n")}\n\n${compact}`;

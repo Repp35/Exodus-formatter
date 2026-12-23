@@ -3,7 +3,7 @@ import { childrenWithoutComments, descendants, isConfigName, replaceEdits, singl
 const title = /^--\s+\[\[.*\]\]\s*$/u;
 const directive = /^--!(\S+)/u;
 const blockComment = /^--\[(=*)\[([\s\S]*)\]\1\]$/u;
-const banner = /^[-_=>]{2,}\s*(.*?)\s*[-_=<>]{2,}$/u;
+const banner = /^(?:[-_=<>]{2,}\s*)|(?:\s*[-_=<>]{2,})$/gu;
 const decorations = /^(?:[-_=<>/]{2,}\s*)+|(?:\s*[-_=<>/]{2,})+$/gu;
 const heading = /^[\p{L}\p{N}][\p{L}\p{N}\p{M} _/-]*$/u;
 const shortHeading = /^[\p{L}\p{N}][\p{L}\p{N}\p{M}_-]*(?:\s*\/\s*[\p{L}\p{N}][\p{L}\p{N}\p{M}_ -]*)*$/u;
@@ -22,8 +22,9 @@ function standalone(source, comment) {
 function sectionName(source, comment, text) {
   if (!standalone(source, comment) || /^\[|^\/{2}/u.test(text)) return;
   const explicit = text.match(/^(?:section|se[çc][ãa]o)\s*:\s*(.+)$/iu);
-  const decorated = text.match(banner);
-  const name = (explicit?.[1] ?? decorated?.[1] ?? text).trim();
+  const cleaned = text.replace(banner, "").trim();
+  const name = (explicit?.[1] ?? cleaned).trim();
+  const decorated = cleaned !== text;
   if (!heading.test(name) || name.length > 90) return;
   const starts = lineStart(source, comment.startIndex);
   const previousLine = starts > 0 ? source.slice(lineStart(source, starts - 1), starts - 1) : "";

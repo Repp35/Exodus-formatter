@@ -204,3 +204,17 @@ test("compila Lua com luac sem executar o script", { skip: !process.env.LUAC }, 
   assert.match(compiled, /^#!\/usr\/bin\/env lua\n--!strict/u);
   assert.match(compiled, /local file <close> = nil/u);
 });
+
+test("controla o nível de otimização só em Luau", async () => {
+  const source = "--!optimize 0\n--!optimize 1\nreturn 7";
+  const optimized = await stable(source, "example.luau");
+  assert.deepEqual(optimized.match(/^--!optimize .*$/gmu), ["--!optimize 2"]);
+  assert.match(await stable(source, "example.luau", { optimize: 0 }), /^--!optimize 0$/mu);
+  assert.match(await stable(source, "example.luau", { optimize: null }), /^--!optimize 1$/mu);
+  assert.doesNotMatch(await stable(source, "example.lua"), /--!optimize/u);
+});
+
+test("reconhece seções com decoração apenas no final", async () => {
+  const output = await stable("do\n-- Window controls -----\nprint(1)\nend", "example.luau");
+  assert.match(output, /\n\n  -- Window controls\n  print/u);
+});
