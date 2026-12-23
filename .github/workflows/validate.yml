@@ -1,0 +1,33 @@
+name: Validar formatter
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Instalar Luau 0.748
+        run: |
+          curl --fail --silent --show-error --location --retry 3 \
+            https://github.com/luau-lang/luau/releases/download/0.748/luau-ubuntu.zip \
+            --output "$RUNNER_TEMP/luau.zip"
+          echo "e6905c04dbccaeff54ca4986b0017f125db5aa301bcb34d0446355cbfee5bc83  $RUNNER_TEMP/luau.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/luau.zip" -d "$RUNNER_TEMP/luau"
+          echo "LUAU_COMPILE=$RUNNER_TEMP/luau/luau-compile" >> "$GITHUB_ENV"
+      - name: Instalar compilador Lua 5.4
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends lua5.4
+          echo "LUAC=$(command -v luac5.4)" >> "$GITHUB_ENV"
+      - run: npm test
