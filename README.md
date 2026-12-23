@@ -4,6 +4,4 @@
   <p>Formatador Lua e Luau · Ghost Inc.</p>
 </div>
 
-Formata scripts e módulos no estilo Exodus, com cabeçalho `--!strict`, seções simples e indentação compacta. Agrupa declarações e configurações quando a ordem de avaliação permite.
-
 [Uso e exemplos](docs/uso.md) · [Configuração](docs/configuracao.md) · [GitHub Actions](docs/github-actions.md) · [Licença MIT](LICENSE)
